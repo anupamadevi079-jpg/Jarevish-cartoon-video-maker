@@ -84,7 +84,7 @@ app.post("/mcp", async (req, res) => {
   try {
     const server = buildServer();
     const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: () => randomUUID()
+      
     });
     res.on("close", () => {
       transport.close();
