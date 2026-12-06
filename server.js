@@ -80,7 +80,7 @@ function buildServer() {
   return server;
 }
 
-app.post("/mcp", async (req, res) => {
+app.all("/mcp", async (req, res) => {
   try {
     const server = buildServer();
     const transport = new StreamableHTTPServerTransport({
