@@ -71,7 +71,7 @@ async function createVideo({idea,duration_seconds=20,style="रंगीन 2D �
     return {id,video_url:`/videos/${id}.mp4`,duration_seconds,scenes:n,note:"यह शुरुआती 2D कार्टून MP4 है। इसमें अभी आवाज़ और lip-sync नहीं हैं।"};
   } finally { await fs.rm(work,{recursive:true,force:true}).catch(()=>{}); }
 }
-
+app.get("/", (_req, res) => res.sendFile(path.join(process.cwd(), "index.html")));
 app.get("/health",(_req,res)=>res.json({ok:true,name:"JARVIS Cartoon Video Maker",video_engine:"local-ffmpeg",message:"Basic 2D cartoon MP4 generation is ready."}));
 app.post("/api/create-video",async(req,res)=>{
   try {
