@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 import sharp from "sharp";
+import { EdgeTTS } from "node-edge-tts";
 import ffmpegPath from "ffmpeg-static";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -51,26 +52,158 @@ function ffmpeg(args) {
     p.on("error",reject); p.on("close",c=>c===0?resolve():reject(new Error(err.slice(-1500)||`FFmpeg exit ${c}`)));
   });
 }
-async function createVideo({idea,duration_seconds=20,style="रंगीन 2D कार्टून",aspect_ratio="9:16"}) {
-  const id=randomUUID(), work=path.join(os.tmpdir(),`jarvis-${id}`);
-  await fs.mkdir(work,{recursive:true});
-  const [w,h]=aspect_ratio==="16:9"?[1280,720]:aspect_ratio==="1:1"?[720,720]:[720,1280];
-  const n=Math.max(2,Math.min(8,Math.ceil(duration_seconds/8))), scenes=splitIdea(idea,n), each=duration_seconds/n;
-  const list=path.join(work,"list.txt");
-  try {
-    const entries=[];
-    for(let i=0;i<n;i++){
-      const png=path.join(work,`scene-${i}.png`);
-      await sharp(Buffer.from(makeSvg(scenes[i],i,n,w,h,style))).png().toFile(png);
-      entries.push(`file '${png}'\nduration ${each.toFixed(3)}`);
+
+function parseDialogues(idea) {
+  const lines = String(idea)
+    .split(/\r?\n/)
+    .map(x => x.trim())
+    .filter(Boolean);
+
+  const dialogues = [];
+
+  for (const line of lines) {
+    const match = line.match(
+      /^(पुरुष|महिला|लड़का|लड़की|male|female)\s*[:：-]\s*(.*)$/i
+    );
+
+    if (match) {
+      const female = /महिला|लड़की|female/i.test(match[1]);
+      dialogues.push({
+        text: match[2],
+        voice: female ? "hi-IN-SwaraNeural" : "hi-IN-MadhurNeural"
+      });
+    } else {
+      dialogues.push({
+        text: line,
+        voice: dialogues.length % 2 === 0
+          ? "hi-IN-MadhurNeural"
+          : "hi-IN-SwaraNeural"
+      });
     }
-    entries.push(`file '${path.join(work,`scene-${n-1}.png`)}'`);
-    await fs.writeFile(list,entries.join("\n"));
-    const out=path.join(VIDEO_DIR,`${id}.mp4`);
-    await ffmpeg(["-y","-f","concat","-safe","0","-i",list,"-vf","fps=24,format=yuv420p","-c:v","libx264","-preset","ultrafast","-movflags","+faststart",out]);
-    return {id,video_url:`/videos/${id}.mp4`,duration_seconds,scenes:n,note:"यह शुरुआती 2D कार्टून MP4 है। इसमें अभी आवाज़ और lip-sync नहीं हैं।"};
-  } finally { await fs.rm(work,{recursive:true,force:true}).catch(()=>{}); }
+  }
+
+  return dialogues;
 }
+
+async function createVideo({
+  idea,
+  duration_seconds = 20,
+  style = "रंगीन 2D कार्टून",
+  aspect_ratio = "9:16"
+}) {
+  const id = randomUUID();
+  const work = path.join(os.tmpdir(), `jarvis-${id}`);
+  await fs.mkdir(work, { recursive: true });
+
+  const [w, h] = aspect_ratio === "16:9"
+    ? [1280, 720]
+    : aspect_ratio === "1:1"
+      ? [720, 720]
+      : [720, 1280];
+
+  const n = Math.max(2, Math.min(8, Math.ceil(duration_seconds / 8)));
+  const scenes = splitIdea(idea, n);
+  const each = duration_seconds / n;
+  const list = path.join(work, "list.txt");
+  const audioList = path.join(work, "audio-list.txt");
+
+  try {
+    const entries = [];
+
+    for (let i = 0; i < n; i++) {
+      const png = path.join(work, `scene-${i}.png`);
+
+      await sharp(
+        Buffer.from(makeSvg(scenes[i], i, n, w, h, style))
+      ).png().toFile(png);
+
+      entries.push(`file '${png}'`);
+      entries.push(`duration ${each.toFixed(3)}`);
+    }
+
+    entries.push(`file '${path.join(work, `scene-${n - 1}.png`)}'`);
+    await fs.writeFile(list, entries.join("\n"));
+
+    const dialogues = parseDialogues(idea);
+    if (!dialogues.length) {
+      throw new Error("कहानी में संवाद नहीं मिले");
+    }
+
+    const audioFiles = [];
+
+    for (let i = 0; i < dialogues.length; i++) {
+      const audio = path.join(work, `voice-${i}.mp3`);
+
+      const tts = new EdgeTTS({
+        voice: dialogues[i].voice,
+        lang: "hi-IN",
+        timeout: 60000
+      });
+
+      await tts.ttsPromise(dialogues[i].text, audio);
+      audioFiles.push(audio);
+    }
+
+    await fs.writeFile(
+      audioList,
+      audioFiles.map(file => `file '${file}'`).join("\n")
+    );
+
+    const joinedAudio = path.join(work, "voice.mp3");
+
+    await ffmpeg([
+      "-y", "-f", "concat", "-safe", "0",
+      "-i", audioList,
+      "-c:a", "libmp3lame",
+      joinedAudio
+    ]);
+
+    const silent = path.join(work, "silent.mp4");
+
+    await ffmpeg([
+      "-y", "-f", "concat", "-safe", "0",
+      "-i", list,
+      "-vf", "fps=24,format=yuv420p",
+      "-c:v", "libx264",
+      "-preset", "ultrafast",
+      "-t", String(duration_seconds),
+      silent
+    ]);
+
+    const out = path.join(VIDEO_DIR, `${id}.mp4`);
+
+    await ffmpeg([
+      "-y",
+      "-i", silent,
+      "-i", joinedAudio,
+      "-map", "0:v:0",
+      "-map", "1:a:0",
+      "-af", "apad",
+      "-t", String(duration_seconds),
+      "-c:v", "copy",
+      "-c:a", "aac",
+      "-b:a", "128k",
+      "-movflags", "+faststart",
+      out
+    ]);
+
+    return {
+      id,
+      video_url: `/videos/${id}.mp4`,
+      duration_seconds,
+      scenes: n,
+      audio: "Hindi male and female voices",
+      note: "हिंदी आवाज़ वाला कार्टून वीडियो तैयार हुआ।"
+    };
+
+  } finally {
+    await fs.rm(work, {
+      recursive: true,
+      force: true
+    }).catch(() => {});
+  }
+}
+
 app.get("/", (_req, res) => res.sendFile(path.join(process.cwd(), "index.html")));
 app.get("/health",(_req,res)=>res.json({ok:true,name:"JARVIS Cartoon Video Maker",video_engine:"local-ffmpeg",message:"Basic 2D cartoon MP4 generation is ready."}));
 app.post("/api/create-video",async(req,res)=>{
