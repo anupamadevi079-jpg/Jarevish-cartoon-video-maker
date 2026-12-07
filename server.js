@@ -22,29 +22,74 @@ function splitIdea(idea, count) {
   const parts = String(idea).split(/[।.!?]+/).map(x => x.trim()).filter(Boolean);
   return Array.from({length:count}, (_,i) => parts[i % Math.max(parts.length,1)] || idea);
 }
+
 function makeSvg(text, i, n, w, h, style) {
-  const fsiz = w === 720 ? 32 : 44;
-  const words = String(text).split(/\s+/), lines = [];
+  const fsize = w === 720 ? 30 : 42;
+  const words = String(text).split(/\s+/);
+  const lines = [];
   let line = "";
+
   for (const word of words) {
-    if ((line + " " + word).trim().length > 25 && line) { lines.push(line); line = word; }
-    else line = (line + " " + word).trim();
+    if ((line + " " + word).trim().length > 25 && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = (line + " " + word).trim();
+    }
   }
   if (line) lines.push(line);
-  const captions = lines.slice(0,4).map((x,j)=>`<text x="${w/2}" y="${h*.70+j*fsiz*1.3}" text-anchor="middle" font-family="Noto Sans Devanagari, Mangal, sans-serif" font-size="${fsiz}" font-weight="bold" fill="#172033">${esc(x)}</text>`).join("");
-  const a = String(style).includes("रात") ? "#172848" : "#fceabb";
-  const b = String(style).includes("रात") ? "#4b6cb7" : "#f8b500";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
-  <defs><linearGradient id="g"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
-  <rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w*.18}" cy="${h*.16}" r="${h*.07}" fill="#fff4bd"/>
-  <path d="M0 ${h*.55} Q${w*.25} ${h*.38} ${w*.5} ${h*.55} T${w} ${h*.55} V${h} H0Z" fill="#fff" opacity=".3"/>
-  <g transform="translate(${w/2},${h*.32})"><ellipse cy="${h*.10}" rx="${h*.11}" ry="${h*.13}" fill="#f2bd91" stroke="#263247" stroke-width="5"/>
-  <path d="M-${h*.12} ${h*.02} Q0 -${h*.17} ${h*.12} ${h*.02}" fill="none" stroke="#263247" stroke-width="12" stroke-linecap="round"/>
-  <circle cx="-12" cy="${h*.09}" r="5" fill="#263247"/><circle cx="12" cy="${h*.09}" r="5" fill="#263247"/>
-  <path d="M-${h*.12} ${h*.24} Q0 ${h*.18} ${h*.12} ${h*.24} L${h*.16} ${h*.46} H-${h*.16}Z" fill="#3977c3" stroke="#263247" stroke-width="5"/></g>
-  <rect x="${w*.05}" y="${h*.61}" width="${w*.9}" height="${h*.29}" rx="24" fill="#fff" opacity=".88"/>${captions}
-  <text x="${w*.05}" y="${h*.96}" font-size="18" fill="#263247">JARVIS • Scene ${i+1}/${n}</text></svg>`;
+
+  const captions = lines.slice(0, 3).map((x, j) =>
+    `<text x="${w/2}" y="${h*.76+j*fsize*1.2}" text-anchor="middle" font-family="Noto Sans Devanagari, sans-serif" font-size="${fsize}" font-weight="bold" fill="#172033">${esc(x)}</text>`
+  ).join("");
+
+  const pose = i % 3;
+  const mouthA = pose === 1 ? "M -9 5 Q 0 20 9 5" : "M -9 8 Q 0 2 9 8";
+  const mouthB = pose === 2 ? "M -9 5 Q 0 20 9 5" : "M -9 8 Q 0 2 9 8";
+  const armA = pose === 1 ? 28 : -18;
+  const armB = pose === 2 ? -28 : 18;
+  const jump = pose === 1 ? -12 : 0;
+
+  function character(x, color, shirt, arm, mouth, flip) {
+    return `
+      <g transform="translate(${x} ${h*.48+jump}) scale(${flip} 1)">
+        <ellipse cx="0" cy="115" rx="48" ry="12" fill="#172033" opacity=".18"/>
+        <path d="M-18 72 L-25 108 M18 72 L25 108"
+          stroke="#263247" stroke-width="13" stroke-linecap="round"/>
+        <path d="M-25 108 L-42 110 M25 108 L42 110"
+          stroke="#263247" stroke-width="12" stroke-linecap="round"/>
+        <rect x="-39" y="28" width="78" height="60" rx="22" fill="${shirt}"/>
+        <path d="M-35 42 L${arm} 62 M35 42 L${-arm} 62"
+          stroke="${color}" stroke-width="13" stroke-linecap="round"/>
+        <circle cx="0" cy="0" r="43" fill="${color}" stroke="#263247" stroke-width="4"/>
+        <ellipse cx="-15" cy="-8" rx="9" ry="13" fill="white"/>
+        <ellipse cx="15" cy="-8" rx="9" ry="13" fill="white"/>
+        <circle cx="-13" cy="-7" r="4" fill="#172033"/>
+        <circle cx="17" cy="-7" r="4" fill="#172033"/>
+        <path d="${mouth}" fill="none" stroke="#263247" stroke-width="4" stroke-linecap="round"/>
+        <path d="M-30 -35 Q0 -65 30 -35" fill="none" stroke="#263247" stroke-width="8"/>
+      </g>`;
+  }
+
+  return `
+  <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
+    <defs>
+      <linearGradient id="bg" x2="0" y2="1">
+        <stop stop-color="#b9e7ff"/>
+        <stop offset="1" stop-color="#fff0c7"/>
+      </linearGradient>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#bg)"/>
+    <circle cx="${w*.15}" cy="${h*.16}" r="45" fill="#fff5a8"/>
+    <path d="M0 ${h*.68} Q${w*.5} ${h*.58} ${w} ${h*.68} V${h} H0Z" fill="#8ed58b"/>
+    ${character(w*.34, "#f2b36d", "#3478d4", armA, mouthA, 1)}
+    ${character(w*.68, "#f4c6a0", "#e85d75", armB, mouthB, -1)}
+    <rect x="${w*.06}" y="${h*.70}" width="${w*.88}" height="${h*.22}" rx="22" fill="white" opacity=".90"/>
+    ${captions}
+    <text x="${w*.05}" y="${h*.96}" font-size="18" fill="#263247">JARVIS CARTOON</text>
+  </svg>`;
 }
+
 function ffmpeg(args) {
   return new Promise((resolve,reject)=>{
     const p=spawn(ffmpegPath,args); let err="";
