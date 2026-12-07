@@ -298,7 +298,7 @@ app.post("/api/create-ai-video", async (req, res) => {
         },
         body: JSON.stringify({
           name: "JARVIS Cartoon Video",
-          end_seconds: 3,
+          end_seconds: 40,
           aspect_ratio: input.aspect_ratio,
           resolution: "480p",
           model: "ltx-2.5",
