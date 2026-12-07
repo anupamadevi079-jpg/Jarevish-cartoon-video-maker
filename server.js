@@ -275,5 +275,99 @@ app.all("/mcp",async(req,res)=>{
     await server.connect(transport); await transport.handleRequest(req,res,req.body);
   } catch(e){console.error("MCP error:",e);if(!res.headersSent)res.status(500).json({error:"MCP request failed"});}
 });
+
+app.post("/api/create-ai-video", async (req, res) => {
+  try {
+    const key = process.env.MAGIC_HOUR_API_KEY;
+    if (!key) {
+      return res.status(500).json({ error: "Magic Hour API key नहीं मिली" });
+    }
+
+    const input = z.object({
+      idea: z.string().min(3).max(3000),
+      aspect_ratio: z.enum(["9:16", "16:9", "1:1"]).default("9:16")
+    }).parse(req.body);
+
+    const response = await fetch(
+      "https://api.magichour.ai/v1/text-to-video",
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${key}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          name: "JARVIS Cartoon Video",
+          end_seconds: 3,
+          aspect_ratio: input.aspect_ratio,
+          resolution: "480p",
+          model: "ltx-2.5",
+          audio: true,
+          style: {
+            prompt: `Create a colorful professional animated cartoon video with expressive characters, natural body movement, changing scene and cinematic camera movement. Story: ${input.idea}`
+          }
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: data.message || "Magic Hour से वीडियो नहीं बन पाया"
+      });
+    }
+
+    res.json({
+      success: true,
+      project_id: data.id,
+      credits_charged: data.credits_charged,
+      message: "AI वीडियो बनना शुरू हो गया है।"
+    });
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get("/api/ai-video-status/:id", async (req, res) => {
+  try {
+    const key = process.env.MAGIC_HOUR_API_KEY;
+    if (!key) {
+      return res.status(500).json({ error: "API key नहीं मिली" });
+    }
+
+    const id = String(req.params.id || "").trim();
+
+    const response = await fetch(
+      `https://api.magichour.ai/v1/video-projects/${encodeURIComponent(id)}`,
+      {
+        headers: {
+          "Authorization": `Bearer ${key}`
+        }
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: data.message || "वीडियो की स्थिति नहीं मिली"
+      });
+    }
+
+    res.json({
+      success: true,
+      project_id: data.id,
+      status: data.status,
+      video_url: data.downloads?.[0]?.url || data.download?.url || null,
+      error: data.error?.message || null
+    });
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 const port=Number(process.env.PORT||3000);
 app.listen(port,()=>console.log(`JARVIS running on ${port}`));
