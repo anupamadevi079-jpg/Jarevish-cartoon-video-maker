@@ -67,16 +67,16 @@ function makeSvg(text, i, n, w, h, style) {
     `<text x="${w/2}" y="${h*.76+j*fsize*1.2}" text-anchor="middle" font-family="Noto Sans Devanagari, sans-serif" font-size="${fsize}" font-weight="bold" fill="#172033">${esc(x)}</text>`
   ).join("");
 
-  const pose = (Math.floor(frame / 3) + i) % 3;
-const talking = frame % 6 < 3;
+  const pose = (Math.floor(i/ 3) + i) % 3;
+const talking = i % 6 < 3;
 const smile = "M -9 8 Q 0 2 9 8";
 const openMouth = "M -9 5 Q 0 20 9 5";
 const mouthA = talking ? openMouth : smile;
-const mouthB = frame % 6 >= 3 ? openMouth : smile;
+const mouthB = i % 6 >= 3 ? openMouth : smile;
 const armA = pose === 1 ? 28 : pose === 2 ? -30 : -18;
 const armB = pose === 2 ? -28 : pose === 1 ? 30 : 18;
-const bounce = Math.sin(frame * Math.PI / 3) * 7;
-const sway = Math.sin(frame * Math.PI / 3) * 6;
+const bounce = Math.sin(i * Math.PI / 3) * 7;
+const sway = Math.sin(i * Math.PI / 3) * 6;
 const jump = (pose === 1 ? -8 : 0) + bounce;
   function character(x, color, shirt, arm, mouth, flip) {
   return `
