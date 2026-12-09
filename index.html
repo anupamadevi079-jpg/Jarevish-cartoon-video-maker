@@ -39,6 +39,9 @@ placeholder="एक लड़का और लड़की की मजेद�
 <p><small>पहला टेस्ट: 3 सेकंड, 480p, LTX-2.5 मॉडल।</small></p>
 
 <button id="make">✨ AI वीडियो बनाएं</button>
+  <button id="free" style="background:#16a36a;color:white;width:100%">
+🎬 FREE कार्टून वीडियो बनाएं
+</button>
 
 <p id="status">पहले कहानी लिखें या बोलकर कमांड दें।</p>
 <div id="result"></div>
@@ -153,6 +156,59 @@ $("make").onclick = async () => {
     $("make").disabled = false;
   }
 };
+  
+$("free").onclick = async () => {
+  const idea = $("idea").value.trim();
+
+  if (idea.length < 3) {
+    $("status").textContent = "पहले कहानी लिखें।";
+    return;
+  }
+
+  $("free").disabled = true;
+  $("status").textContent = "FREE कार्टून वीडियो बन रहा है... कृपया प्रतीक्षा करें।";
+  $("result").innerHTML = "";
+
+  try {
+    const response = await fetch("/api/create-video", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        idea: idea,
+        duration_seconds: 10
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "वीडियो नहीं बना।");
+    }
+
+    const video = document.createElement("video");
+    video.src = data.video_url;
+    video.controls = true;
+    video.playsInline = true;
+    video.style.width = "100%";
+
+    $("result").appendChild(video);
+
+    const link = document.createElement("a");
+    link.href = data.video_url;
+    link.download = "Jarvis-Cartoon.mp4";
+    link.textContent = "वीडियो डाउनलोड करें";
+    $("result").appendChild(link);
+
+    $("status").textContent = "🎉 आपका FREE कार्टून वीडियो तैयार है!";
+  } catch (error) {
+    $("status").textContent = "समस्या: " + error.message;
+  } finally {
+    $("free").disabled = false;
+  }
+};
+
 </script>
 </body>
 </html>
