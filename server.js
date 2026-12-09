@@ -242,10 +242,11 @@ const lastFrame = path.join(
 
 entries.push(`file '${lastFrame}'`);
 await fs.writeFile(list, entries.join("\n"));
-    if (!dialogues.length) {
-      throw new Error("कहानी में संवाद नहीं मिले");
-    }
+const dialogues = parseDialogues(idea);
 
+if (!dialogues.length) {
+  throw new Error("कहानी में संवाद नहीं मिले");
+}
     const audioFiles = [];
 
     for (let i = 0; i < dialogues.length; i++) {
