@@ -118,9 +118,11 @@ const jump = (pose === 1 ? -8 : 0) + bounce;
       <circle cx="-13" cy="-7" r="4" fill="#172033"/>
       <circle cx="13" cy="-7" r="4" fill="#172033"/>
 
-      <path d="${mouth}" fill="none"
-        stroke="#263247" stroke-width="4"
-        stroke-linecap="round"/>
+        ${mouth === openMouth
+        ? `<ellipse cx="0" cy="8" rx="8" ry="11" fill="#7a2635"/>`
+        : `<path d="${mouth}" fill="none" stroke="#263247" stroke-width="4" stroke-linecap="round"/>`
+      }
+
 
       <circle cx="-24" cy="12" r="6" fill="#ff9b9b" opacity=".7"/>
       <circle cx="24" cy="12" r="6" fill="#ff9b9b" opacity=".7"/>
