@@ -37,7 +37,6 @@ app.use(express.json({ limit: "1mb" }));function requireJarvisAuth(req, res, nex
   next();
 }
 
-app.use("/api", requireJarvisAuth);
 const VIDEO_DIR = path.join(os.tmpdir(), "jarvis-videos");
 await fs.mkdir(VIDEO_DIR, { recursive: true });
 app.use("/videos", express.static(VIDEO_DIR));
