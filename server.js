@@ -210,22 +210,38 @@ async function createVideo({
 
   try {
     const entries = [];
+const fps = 8;
+const totalFrames = Math.ceil(duration_seconds * fps);
+const framesPerScene = Math.ceil(totalFrames / n);
 
-    for (let i = 0; i < n; i++) {
-      const png = path.join(work, `scene-${i}.png`);
+for (let frame = 0; frame < totalFrames; frame++) {
+  const sceneIndex = Math.min(
+    n - 1,
+    Math.floor(frame / framesPerScene)
+  );
 
-      await sharp(
-        Buffer.from(makeSvg(scenes[i], i, n, w, h, style))
-      ).png().toFile(png);
+  const png = path.join(
+    work,
+    `frame-${String(frame).padStart(4, "0")}.png`
+  );
 
-      entries.push(`file '${png}'`);
-      entries.push(`duration ${each.toFixed(3)}`);
-    }
+  await sharp(
+    Buffer.from(
+      makeSvg(scenes[sceneIndex], frame, n, w, h, style)
+    )
+  ).png().toFile(png);
 
-    entries.push(`file '${path.join(work, `scene-${n - 1}.png`)}'`);
-    await fs.writeFile(list, entries.join("\n"));
+  entries.push(`file '${png}'`);
+  entries.push(`duration ${(1 / fps).toFixed(3)}`);
+}
 
-    const dialogues = parseDialogues(idea);
+const lastFrame = path.join(
+  work,
+  `frame-${String(totalFrames - 1).padStart(4, "0")}.png`
+);
+
+entries.push(`file '${lastFrame}'`);
+await fs.writeFile(list, entries.join("\n"));
     if (!dialogues.length) {
       throw new Error("कहानी में संवाद नहीं मिले");
     }
