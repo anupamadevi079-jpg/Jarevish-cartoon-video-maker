@@ -67,33 +67,65 @@ function makeSvg(text, i, n, w, h, style) {
     `<text x="${w/2}" y="${h*.76+j*fsize*1.2}" text-anchor="middle" font-family="Noto Sans Devanagari, sans-serif" font-size="${fsize}" font-weight="bold" fill="#172033">${esc(x)}</text>`
   ).join("");
 
-  const pose = i % 3;
-  const mouthA = pose === 1 ? "M -9 5 Q 0 20 9 5" : "M -9 8 Q 0 2 9 8";
-  const mouthB = pose === 2 ? "M -9 5 Q 0 20 9 5" : "M -9 8 Q 0 2 9 8";
-  const armA = pose === 1 ? 28 : -18;
-  const armB = pose === 2 ? -28 : 18;
-  const jump = pose === 1 ? -12 : 0;
-
+  const pose = (Math.floor(frame / 3) + i) % 3;
+const talking = frame % 6 < 3;
+const smile = "M -9 8 Q 0 2 9 8";
+const openMouth = "M -9 5 Q 0 20 9 5";
+const mouthA = talking ? openMouth : smile;
+const mouthB = frame % 6 >= 3 ? openMouth : smile;
+const armA = pose === 1 ? 28 : pose === 2 ? -30 : -18;
+const armB = pose === 2 ? -28 : pose === 1 ? 30 : 18;
+const bounce = Math.sin(frame * Math.PI / 3) * 7;
+const sway = Math.sin(frame * Math.PI / 3) * 6;
+const jump = (pose === 1 ? -8 : 0) + bounce;
   function character(x, color, shirt, arm, mouth, flip) {
-    return `
-      <g transform="translate(${x} ${h*.48+jump}) scale(${flip} 1)">
-        <ellipse cx="0" cy="115" rx="48" ry="12" fill="#172033" opacity=".18"/>
-        <path d="M-18 72 L-25 108 M18 72 L25 108"
-          stroke="#263247" stroke-width="13" stroke-linecap="round"/>
-        <path d="M-25 108 L-42 110 M25 108 L42 110"
-          stroke="#263247" stroke-width="12" stroke-linecap="round"/>
-        <rect x="-39" y="28" width="78" height="60" rx="22" fill="${shirt}"/>
-        <path d="M-35 42 L${arm} 62 M35 42 L${-arm} 62"
-          stroke="${color}" stroke-width="13" stroke-linecap="round"/>
-        <circle cx="0" cy="0" r="43" fill="${color}" stroke="#263247" stroke-width="4"/>
-        <ellipse cx="-15" cy="-8" rx="9" ry="13" fill="white"/>
-        <ellipse cx="15" cy="-8" rx="9" ry="13" fill="white"/>
-        <circle cx="-13" cy="-7" r="4" fill="#172033"/>
-        <circle cx="17" cy="-7" r="4" fill="#172033"/>
-        <path d="${mouth}" fill="none" stroke="#263247" stroke-width="4" stroke-linecap="round"/>
-        <path d="M-30 -35 Q0 -65 30 -35" fill="none" stroke="#263247" stroke-width="8"/>
-      </g>`;
-  }
+  return `
+    <g transform="translate(${x} ${h*.48+jump}) scale(${flip} 1)">
+      <ellipse cx="0" cy="115" rx="48" ry="12"
+        fill="#172033" opacity=".18"/>
+
+      <path d="M-18 72 L-25 108 M18 72 L25 108"
+        stroke="#263247" stroke-width="12"
+        stroke-linecap="round"/>
+
+      <path d="M-25 108 L-42 110 M25 108 L42 110"
+        stroke="#263247" stroke-width="9"
+        stroke-linecap="round"/>
+
+      <rect x="-39" y="28" width="78" height="60"
+        rx="22" fill="${shirt}"/>
+
+      <path d="M-35 42 Q${-35+arm/2} 52 ${arm} 62"
+        stroke="${color}" stroke-width="13"
+        stroke-linecap="round" fill="none"/>
+
+      <path d="M35 42 Q${35-arm/2} 52 ${-arm} 62"
+        stroke="${color}" stroke-width="13"
+        stroke-linecap="round" fill="none"/>
+
+      <circle cx="${arm}" cy="62" r="8" fill="#ffd9b8"/>
+      <circle cx="${-arm}" cy="62" r="8" fill="#ffd9b8"/>
+
+      <circle cx="0" cy="-8" r="34"
+        fill="#ffd9b8" stroke="#263247" stroke-width="4"/>
+
+      <path d="M-32 -20 Q-35 -58 0 -48 Q35 -58 32 -20"
+        fill="#263247"/>
+
+      <ellipse cx="-13" cy="-8" rx="9" ry="12" fill="white"/>
+      <ellipse cx="13" cy="-8" rx="9" ry="12" fill="white"/>
+
+      <circle cx="-13" cy="-7" r="4" fill="#172033"/>
+      <circle cx="13" cy="-7" r="4" fill="#172033"/>
+
+      <path d="${mouth}" fill="none"
+        stroke="#263247" stroke-width="4"
+        stroke-linecap="round"/>
+
+      <circle cx="-24" cy="12" r="6" fill="#ff9b9b" opacity=".7"/>
+      <circle cx="24" cy="12" r="6" fill="#ff9b9b" opacity=".7"/>
+    </g>`;
+}
 
   return `
   <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
