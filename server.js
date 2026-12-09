@@ -1,5 +1,5 @@
 import express from "express";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
@@ -12,7 +12,32 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 
 const app = express();
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "1mb" }));function requireJarvisAuth(req, res, next) {
+  const expected = process.env.JARVIS_ACCESS_TOKEN;
+
+  if (!expected) {
+    return res.status(503).json({
+      error: "JARVIS_ACCESS_TOKEN is not configured"
+    });
+  }
+
+  const header = req.get("authorization") || "";
+  const supplied = header.startsWith("Bearer ")
+    ? header.slice(7).trim()
+    : "";
+
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(expected);
+
+  if (!supplied || a.length !== b.length ||
+      !timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  next();
+}
+
+app.use("/api", requireJarvisAuth);
 const VIDEO_DIR = path.join(os.tmpdir(), "jarvis-videos");
 await fs.mkdir(VIDEO_DIR, { recursive: true });
 app.use("/videos", express.static(VIDEO_DIR));
@@ -269,7 +294,7 @@ function buildServer(){
   });
   return s;
 }
-app.all("/mcp",async(req,res)=>{
+app.all("/mcp",requireJarvisAuth,async(req,res)=>{
   try { const server=buildServer(), transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined});
     res.on("close",()=>{transport.close();server.close();});
     await server.connect(transport); await transport.handleRequest(req,res,req.body);
